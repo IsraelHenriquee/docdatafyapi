@@ -267,6 +267,19 @@
                 ]
               },
               {
+                "group": "Flows",
+                "icon": {
+                  "name": "diagram-project",
+                  "style": "regular"
+                },
+                "pages": [
+                  "api-reference/whatsapp/flows/endpoint",
+                  "api-reference/whatsapp/flows/criar-flow",
+                  "api-reference/whatsapp/flows/registrar-chave",
+                  "api-reference/whatsapp/flows/consultar-chave"
+                ]
+              },
+              {
                 "group": "Conta e número",
                 "icon": {
                   "name": "address-card",

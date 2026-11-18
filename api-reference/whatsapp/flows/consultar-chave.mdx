@@ -1,0 +1,13 @@
+---
+title: "Consultar chave de criptografia"
+description: "Retorna a chave pública registrada e o resultado da verificação da assinatura."
+openapi: "/api-reference/whatsapp/specs/flows-consultar-chave.json GET /v1/{phone_number_id}/whatsapp_business_encryption"
+---
+
+Retorna a chave pública registrada no número e o campo `business_public_key_signature_status`, que indica o resultado da verificação:
+
+| Valor | Significado |
+| --- | --- |
+| `VALID` | Chave registrada e válida. |
+| `MISMATCH` | A chave registrada não corresponde à usada na assinatura. |
+| `MISSING` | Nenhuma chave registrada. |

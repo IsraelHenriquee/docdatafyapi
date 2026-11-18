@@ -1,0 +1,9 @@
+---
+title: "Criar Flow"
+description: "Cria um Flow na WABA e define o endpoint de troca de dados."
+openapi: "/api-reference/whatsapp/specs/flows-criar.json POST /v1/{waba_id}/flows"
+---
+
+Cria um Flow e retorna o `id`. O campo `endpoint_uri` define o servidor que recebe as chamadas de troca de dados e é obrigatório em Flows com dados dinâmicos. Antes de publicar um Flow com endpoint, registre a [chave de criptografia](/api-reference/whatsapp/flows/registrar-chave) no número, ou a publicação falha com o erro `139002`.
+
+O conteúdo das telas é enviado em `flow_json`, omitido aqui. A estrutura está em [Flow JSON](https://developers.facebook.com/documentation/business-messaging/whatsapp/flows/reference/flowjson).

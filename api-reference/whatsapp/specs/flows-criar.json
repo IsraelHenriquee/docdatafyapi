@@ -1,0 +1,142 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Datafy API — Criar Flow",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://cloud.datafyapi.com.br",
+      "description": "Produção"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/v1/{waba_id}/flows": {
+      "post": {
+        "summary": "Criar Flow",
+        "operationId": "criarFlow",
+        "parameters": [
+          {
+            "name": "waba_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "ID da conta do WhatsApp Business (WABA). Descubra com `GET /me`."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Flow"
+              },
+              "example": {
+                "name": "validacao_cadastro",
+                "categories": ["SIGN_UP"],
+                "endpoint_uri": "https://seu-servidor.com.br/flow"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Flow criado. Retorna o `id`.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "id": "1234567890123456"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro retornado pela Meta.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "message": "(#100) The parameter categories is required.",
+                    "type": "OAuthException",
+                    "code": 100,
+                    "fbtrace_id": "AbCdEfGhIjK"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente ou inválido.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "statusCode": 401,
+                  "message": "Token inválido ou não encontrado."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Token gerado no painel da Datafy ao criar o canal. Formato: `sk_live_xxx`."
+      }
+    },
+    "schemas": {
+      "Flow": {
+        "type": "object",
+        "required": [
+          "name",
+          "categories"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Nome do Flow. Identifica o Flow na WABA.",
+            "example": "validacao_cadastro"
+          },
+          "categories": {
+            "type": "array",
+            "description": "Uma ou mais categorias do Flow.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "SIGN_UP",
+                "SIGN_IN",
+                "APPOINTMENT_BOOKING",
+                "LEAD_GENERATION",
+                "CONTACT_US",
+                "CUSTOMER_SUPPORT",
+                "SURVEY",
+                "OTHER"
+              ]
+            },
+            "example": ["SIGN_UP"]
+          },
+          "endpoint_uri": {
+            "type": "string",
+            "description": "URL do endpoint que recebe as chamadas de troca de dados. Obrigatória para Flows com dados dinâmicos. Exige chave de criptografia registrada no número.",
+            "example": "https://seu-servidor.com.br/flow"
+          },
+          "clone_flow_id": {
+            "type": "string",
+            "description": "ID de um Flow existente a ser clonado como ponto de partida."
+          }
+        }
+      }
+    }
+  }
+}

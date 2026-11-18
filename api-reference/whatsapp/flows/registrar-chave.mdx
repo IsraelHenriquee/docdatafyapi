@@ -1,0 +1,16 @@
+---
+title: "Registrar chave de criptografia"
+description: "Registra a chave pública RSA usada na troca de dados do endpoint do Flow."
+openapi: "/api-reference/whatsapp/specs/flows-registrar-chave.json POST /v1/{phone_number_id}/whatsapp_business_encryption"
+---
+
+Registra a chave pública do número. É um par de chaves por número: a chave privada permanece no seu servidor e a pública é registrada aqui. Ao gerar um par novo, registre a nova chave pública.
+
+Gere o par RSA de 2048 bits:
+
+```bash
+openssl genrsa -out private.pem 2048
+openssl rsa -in private.pem -pubout -out public.pem
+```
+
+O detalhamento da troca de dados está em [Endpoint e criptografia](/api-reference/whatsapp/flows/endpoint).

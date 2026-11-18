@@ -1,0 +1,95 @@
+---
+title: "Endpoint e criptografia"
+description: "Troca de dados em tempo real no Flow: endpoint, criptografia e validação sem App Secret."
+---
+
+Um Flow opera em dois modos. No Flow estático, as telas e os dados estão no próprio Flow e nada é consultado durante o preenchimento. No Flow com endpoint, a Meta chama um servidor definido pelo campo `endpoint_uri` para validar campos, retornar dados e determinar a próxima tela. Esta página descreve a configuração do modo com endpoint.
+
+## Canais de comunicação
+
+O Flow usa dois canais independentes.
+
+| Canal | Direção | Trânsito pela Datafy |
+| --- | --- | --- |
+| Evento `flows` (webhook) | Meta para o seu webhook | Sim |
+| Troca de dados (`data_exchange`) | Meta para o seu servidor | Não |
+
+O evento `flows` chega pelo webhook da Datafy e reporta o estado do Flow: falha no endpoint, chave de criptografia ausente e mudança de status.
+
+A troca de dados é uma requisição HTTP síncrona que a Meta envia ao `endpoint_uri` durante o preenchimento do formulário. A conexão é direta entre a Meta e o seu servidor, sem trânsito pela Datafy.
+
+## Configuração
+
+A configuração de um Flow com endpoint tem dois passos, ambos pela API da Datafy:
+
+1. [Criar o Flow](/api-reference/whatsapp/flows/criar-flow) com o campo `endpoint_uri`.
+2. [Registrar a chave de criptografia](/api-reference/whatsapp/flows/registrar-chave) no número.
+
+A criptografia é obrigatória. Sem a chave registrada, a publicação do Flow retorna o erro `139002` ("Missing Flows Signed Public Key").
+
+## Troca de dados
+
+A Meta gera uma chave AES por requisição, cifra essa chave com a chave pública RSA registrada e envia o corpo cifrado. O servidor decifra a chave AES com a chave privada e, com ela, decifra o conteúdo.
+
+O corpo da requisição contém três campos em base64:
+
+```json
+{
+  "encrypted_flow_data": "...",
+  "encrypted_aes_key": "...",
+  "initial_vector": "..."
+}
+```
+
+O processamento tem quatro etapas: decifrar `encrypted_aes_key` com a chave privada (RSA-OAEP com SHA-256), decifrar `encrypted_flow_data` com a chave AES (AES-GCM), montar a resposta e cifrá-la com a mesma chave AES e o vetor de inicialização invertido bit a bit. A resposta é o texto cifrado em base64, com `Content-Type: text/plain`.
+
+```javascript Node.js
+import crypto from 'node:crypto'
+
+const PRIVATE_KEY = process.env.FLOW_PRIVATE_KEY // conteúdo do private.pem
+
+export function processarFlow(corpo) {
+  const { encrypted_flow_data, encrypted_aes_key, initial_vector } = corpo
+
+  const aesKey = crypto.privateDecrypt(
+    { key: PRIVATE_KEY, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' },
+    Buffer.from(encrypted_aes_key, 'base64'),
+  )
+
+  const iv = Buffer.from(initial_vector, 'base64')
+  const dados = Buffer.from(encrypted_flow_data, 'base64')
+  const tag = dados.subarray(dados.length - 16)
+  const texto = dados.subarray(0, dados.length - 16)
+
+  const decipher = crypto.createDecipheriv('aes-128-gcm', aesKey, iv)
+  decipher.setAuthTag(tag)
+  const payload = JSON.parse(Buffer.concat([decipher.update(texto), decipher.final()]).toString('utf8'))
+
+  const resposta = montarResposta(payload)
+
+  const ivInvertido = Buffer.from(iv.map(b => ~b))
+  const cipher = crypto.createCipheriv('aes-128-gcm', aesKey, ivInvertido)
+  const saida = Buffer.concat([cipher.update(JSON.stringify(resposta), 'utf8'), cipher.final(), cipher.getAuthTag()])
+  return saida.toString('base64')
+}
+```
+
+## Validação sem App Secret
+
+A autenticação da requisição é a decifragem. A chave AES é cifrada com a chave pública registrada, e apenas a chave privada correspondente a decifra. Uma requisição que decifra corretamente tem origem comprovada na Meta. Nenhum segredo adicional é necessário para validar as chamadas ao endpoint.
+
+A requisição também inclui o header `X-Hub-Signature-256`, assinado com o App Secret do aplicativo dono do Flow. O Flow pertence ao aplicativo da Datafy, cujo App Secret é único para toda a plataforma e não é distribuído.
+
+<Warning>
+  Não utilize o `X-Hub-Signature-256` nem o `flow_token_signature` para validar as chamadas ao endpoint. Ambos dependem do App Secret do aplicativo da Datafy, que não é compartilhado. A validação é feita pela decifragem com a chave privada.
+</Warning>
+
+## Eventos de saúde
+
+O estado do Flow (falha no endpoint, chave ausente, mudança de status) é entregue pelo evento `flows` no webhook do número. Para recebê-lo, assine o evento `flows` na configuração do webhook, feita no [painel da Datafy](https://app.datafyapi.com.br), na aba **Webhooks** do número, ou pela API de administração em [Criar webhook](/api-reference/administracao/criar-webhook).
+
+## Referência da Meta
+
+- [Visão geral de Flows](https://developers.facebook.com/documentation/business-messaging/whatsapp/flows/)
+- [Implementar o endpoint do Flow](https://developers.facebook.com/documentation/business-messaging/whatsapp/flows/guides/implementingyourflowendpoint)
+- [Criptografia do endpoint](https://developers.facebook.com/documentation/business-messaging/whatsapp/flows/guides/whatsapp-business-encryption/)
