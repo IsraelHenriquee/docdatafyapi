@@ -1,0 +1,132 @@
+---
+title: "Carrossel"
+description: "Publicação com vários itens: imagens, vídeos ou os dois no mesmo post."
+---
+
+O carrossel é o único tipo de publicação com mais de duas etapas. Cada item é um contêiner próprio, e um contêiner final agrupa todos.
+
+<Steps>
+  <Step title="Criar um contêiner por item">
+    `POST /ig/me/media` com `is_carousel_item: true`, uma vez por arquivo. Sem legenda.
+  </Step>
+  <Step title="Esperar os itens de vídeo">
+    `GET /ig/{creation_id}` até `status_code` sair de `IN_PROGRESS`. Item de imagem nasce `FINISHED`.
+  </Step>
+  <Step title="Criar o contêiner do carrossel">
+    `POST /ig/me/media` com `media_type: "CAROUSEL"`, a legenda e os IDs dos itens em `children`.
+  </Step>
+  <Step title="Publicar">
+    `POST /ig/me/media_publish` com o `creation_id` do contêiner do carrossel.
+  </Step>
+</Steps>
+
+## Itens
+
+Item de imagem:
+
+```json
+{ "image_url": "https://exemplo.com/foto-1.jpg", "is_carousel_item": true }
+```
+
+Item de vídeo:
+
+```json
+{
+  "media_type": "VIDEO",
+  "video_url": "https://exemplo.com/video-1.mp4",
+  "is_carousel_item": true
+}
+```
+
+O `media_type` do item de vídeo é obrigatório e precisa ser `VIDEO`. Omitido, o contêiner é tratado como imagem e a resposta é `The parameter image_url is required`. `REELS` não é aceito como item de carrossel.
+
+Um mesmo carrossel aceita imagem e vídeo misturados, em qualquer ordem.
+
+O item não leva legenda. A legenda vai no contêiner do carrossel.
+
+## Quantidade de itens
+
+São aceitos de **2 a 20** itens. Fora dessa faixa, a criação do contêiner do carrossel é recusada:
+
+```json
+{
+  "error": {
+    "message": "Unsupported post type. The post has too little or too many attachments to qualify as a carousel",
+    "type": "OAuthException",
+    "code": 100
+  }
+}
+```
+
+## Proporção
+
+As proporções são definidas pelo **primeiro item** do carrossel. Os demais são recortados para acompanhar. O padrão é 1:1.
+
+## Contêiner do carrossel
+
+Com os IDs dos itens em mãos:
+
+```json
+{
+  "media_type": "CAROUSEL",
+  "caption": "Três novidades desta semana.",
+  "children": ["17900000000000003", "17900000000000004"]
+}
+```
+
+A resposta devolve o `creation_id` do carrossel, que é o único que vai para `media_publish`. Os itens não são publicados individualmente e não aparecem no feed.
+
+<Warning>
+  Item de vídeo precisa estar `FINISHED` antes de entrar em `children`. A criação do item responde com `creation_id` enquanto a Meta ainda baixa o arquivo, então o ID existir não significa que o vídeo foi aceito.
+</Warning>
+
+## Exemplo completo
+
+Carrossel com uma imagem e um vídeo:
+
+```bash
+# 1. item de imagem
+curl -X POST "https://cloud.datafyapi.com.br/ig/me/media" \
+  -H 'Authorization: Bearer sk_live_xxx' \
+  -H 'Content-Type: application/json' \
+  -d '{"image_url":"https://exemplo.com/foto-1.jpg","is_carousel_item":true}'
+# { "id": "17900000000000003" }
+
+# 2. item de vídeo
+curl -X POST "https://cloud.datafyapi.com.br/ig/me/media" \
+  -H 'Authorization: Bearer sk_live_xxx' \
+  -H 'Content-Type: application/json' \
+  -d '{"media_type":"VIDEO","video_url":"https://exemplo.com/video-1.mp4","is_carousel_item":true}'
+# { "id": "17900000000000004" }
+
+# 3. esperar o item de vídeo ficar FINISHED
+curl "https://cloud.datafyapi.com.br/ig/17900000000000004?fields=status_code" \
+  -H 'Authorization: Bearer sk_live_xxx'
+# { "status_code": "FINISHED", "id": "17900000000000004" }
+
+# 4. contêiner do carrossel
+curl -X POST "https://cloud.datafyapi.com.br/ig/me/media" \
+  -H 'Authorization: Bearer sk_live_xxx' \
+  -H 'Content-Type: application/json' \
+  -d '{"media_type":"CAROUSEL","caption":"Três novidades desta semana.","children":["17900000000000003","17900000000000004"]}'
+# { "id": "17900000000000005" }
+
+# 5. publicar
+curl -X POST "https://cloud.datafyapi.com.br/ig/me/media_publish" \
+  -H 'Authorization: Bearer sk_live_xxx' \
+  -H 'Content-Type: application/json' \
+  -d '{"creation_id":"17900000000000005"}'
+# { "id": "17900000000000001" }
+```
+
+O carrossel consome **uma** unidade da [cota](/api-reference/instagram/publicacoes/cota), independente da quantidade de itens. Itens criados e não usados não consomem.
+
+## Erros comuns
+
+| Resposta | Causa |
+| --- | --- |
+| `The parameter image_url is required` | Item de vídeo sem `media_type: "VIDEO"`. O contêiner foi tratado como imagem |
+| `Unsupported post type. The post has too little or too many attachments to qualify as a carousel` | `children` com menos de 2 ou mais de 20 itens |
+| `Only photo or video can be accepted as media type.` (`2207052`) | Formato de imagem não aceito. Use JPEG |
+| `status_code: ERROR` no item | A Meta não conseguiu baixar o arquivo. O motivo não vem nessa resposta, veja [Consultar status](/api-reference/instagram/publicacoes/status) |
+| `Invalid parameter` (`2207076`) | Item em `ERROR` dentro de `children`, ou `creation_id` de um item em `ERROR` |

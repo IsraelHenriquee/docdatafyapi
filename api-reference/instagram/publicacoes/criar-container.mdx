@@ -19,6 +19,20 @@ O contêiner **não aparece no feed**. Ele é um rascunho do lado da Meta e expi
 
 O `media_type` pode ser omitido: a ausência equivale a `IMAGE`.
 
+O formato aceito é **JPEG**. Outros formatos são recusados na criação do contêiner, antes de qualquer processamento:
+
+```json
+{
+  "error": {
+    "message": "Only photo or video can be accepted as media type.",
+    "type": "OAuthException",
+    "code": 9004,
+    "error_subcode": 2207052,
+    "error_user_title": "Media download has failed. The media URI doesn't meet our requirements."
+  }
+}
+```
+
 ## Reel
 
 ```json
@@ -35,13 +49,7 @@ O `media_type` pode ser omitido: a ausência equivale a `IMAGE`.
 
 ## Carrossel
 
-Cada item é um contêiner próprio, criado com `is_carousel_item: true` e **sem legenda**:
-
-```json
-{ "image_url": "https://exemplo.com/foto-1.jpg", "is_carousel_item": true }
-```
-
-Com os IDs em mãos, crie o contêiner do carrossel, aí sim com a legenda:
+O carrossel tem etapas próprias: um contêiner por item, com `is_carousel_item: true`, e um contêiner final com `media_type: "CAROUSEL"` agrupando os IDs em `children`.
 
 ```json
 {
@@ -51,7 +59,7 @@ Com os IDs em mãos, crie o contêiner do carrossel, aí sim com a legenda:
 }
 ```
 
-São aceitos de 2 a 10 itens. O contêiner do carrossel é o que vai para `media_publish`; os filhos não são publicados individualmente.
+São aceitos de 2 a 20 itens, entre imagens e vídeos. O passo a passo, com os exemplos de item de imagem e de item de vídeo, está em [Carrossel](/api-reference/instagram/publicacoes/carrossel).
 
 ## Legenda
 

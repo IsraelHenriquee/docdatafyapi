@@ -31,11 +31,12 @@
                     "type": "string",
                     "enum": [
                       "IMAGE",
+                      "VIDEO",
                       "REELS",
                       "STORIES",
                       "CAROUSEL"
                     ],
-                    "description": "Omitido equivale a `IMAGE`."
+                    "description": "Omitido equivale a `IMAGE`. `VIDEO` é o valor para item de vídeo de um carrossel."
                   },
                   "image_url": {
                     "type": "string",
@@ -46,7 +47,8 @@
                   "video_url": {
                     "type": "string",
                     "format": "uri",
-                    "description": "Obrigatório para `REELS`. URL pública e direta."
+                    "description": "Obrigatório para `REELS` e para item de carrossel com `media_type: VIDEO`. URL pública e direta.",
+                    "example": "https://exemplo.com/video.mp4"
                   },
                   "caption": {
                     "type": "string",
@@ -55,14 +57,16 @@
                   },
                   "is_carousel_item": {
                     "type": "boolean",
-                    "description": "Marca o contêiner como item de um carrossel."
+                    "description": "Marca o contêiner como item de um carrossel. O item não leva legenda."
                   },
                   "children": {
                     "type": "array",
                     "items": {
                       "type": "string"
                     },
-                    "description": "Só em `CAROUSEL`. IDs dos contêineres filhos, de 2 a 10."
+                    "description": "Só em `CAROUSEL`. IDs dos contêineres filhos, de 2 a 20. Aceita imagens e vídeos no mesmo carrossel.",
+                    "minItems": 2,
+                    "maxItems": 20
                   },
                   "location_id": {
                     "type": "string",

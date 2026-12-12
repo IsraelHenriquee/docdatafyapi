@@ -22,6 +22,16 @@ Para **vídeo e reel**, a consulta é obrigatória. A criação do contêiner re
 
 Consulte em intervalos de alguns segundos até sair de `IN_PROGRESS`.
 
+## O `ERROR` não traz o motivo
+
+O `status_code` informa apenas que falhou. Nem ele nem o campo `status` dizem a causa:
+
+```json
+{ "status_code": "ERROR", "status": "ERROR", "id": "17900000000000004" }
+```
+
+Para descobrir a causa, chame `media_publish` com esse `creation_id`. A publicação é recusada, e a recusa vem com a descrição do erro original.
+
 ## Publicar um contêiner com erro
 
 Chamar `media_publish` com um contêiner em `ERROR` é recusado, e a mensagem explica a causa original:
@@ -39,4 +49,8 @@ Chamar `media_publish` com um contêiner em `ERROR` é recusado, e a mensagem ex
 }
 ```
 
-Os campos `error_user_title` e `error_user_msg` trazem a descrição em português e são mais úteis que o `message`.
+Os campos `error_user_title` e `error_user_msg` trazem a descrição e são mais úteis que o `message`. O `error_user_msg` inclui o código HTTP devolvido pelo servidor do arquivo, o que separa URL inexistente de URL que bloqueia o download:
+
+```
+Video download failed with: HTTP error code 403. Forbidden
+```

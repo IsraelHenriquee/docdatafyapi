@@ -446,6 +446,7 @@
                   "api-reference/instagram/publicacoes/criar-container",
                   "api-reference/instagram/publicacoes/status",
                   "api-reference/instagram/publicacoes/publicar",
+                  "api-reference/instagram/publicacoes/carrossel",
                   "api-reference/instagram/publicacoes/listar",
                   "api-reference/instagram/publicacoes/cota"
                 ]
