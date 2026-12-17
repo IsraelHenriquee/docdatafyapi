@@ -124,6 +124,16 @@
                   "guias/parceiros/pausar-e-retomar",
                   "guias/parceiros/assinatura-e-cobranca"
                 ]
+              },
+              {
+                "group": "Eventos da conta",
+                "icon": {
+                  "name": "satellite-dish",
+                  "style": "regular"
+                },
+                "pages": [
+                  "guias/eventos/webhook-de-eventos"
+                ]
               }
             ]
           },

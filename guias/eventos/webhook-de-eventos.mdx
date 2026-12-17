@@ -1,0 +1,158 @@
+---
+title: "Webhook de eventos"
+description: "Receba em tempo real tudo o que acontece na sua conta, sem ficar consultando a API."
+---
+
+Os **eventos de conta** registram o que muda nos seus canais: criação, assinatura, cancelamento, conexão e desconexão, troca de token ou de webhook, e avisos de entrega. Em vez de consultar a API de tempos em tempos para descobrir se algo mudou, a Datafy registra cada acontecimento e pode enviá-lo para a sua URL assim que ele ocorre.
+
+<Note>
+  Não confunda com o [webhook do canal](/api-reference/whatsapp/webhooks/receber-eventos). Aquele entrega os eventos da **Meta** (mensagens, status, templates). Este entrega os eventos da **plataforma Datafy** (a administração da conta). São webhooks separados, cada um com a sua própria URL e o seu próprio secret.
+</Note>
+
+## Para que serve
+
+A conta normalmente é monitorada por consulta: o seu sistema pergunta à API, de tempos em tempos, se um canal ainda está conectado, se a assinatura segue ativa ou se o webhook continua recebendo. O webhook de eventos inverte isso. A Datafy avisa no momento em que o estado muda, e o seu sistema reage em vez de perguntar.
+
+Alguns usos comuns:
+
+- Saber na hora que um número **desconectou** (`channel.disconnected`) e alertar a equipe.
+- Reagir ao **cancelamento** de um canal (`channel.canceled`) desligando funcionalidades no seu produto.
+- Ser avisado de que o **seu webhook de canal parou de receber** (`webhook.failing`) antes de a Datafy desligá-lo.
+
+## Onde os eventos aparecem
+
+Todo evento é registrado e fica disponível por **7 dias** no [painel da Datafy](https://app.datafyapi.com.br), na página **Logs**. O envio para o seu webhook é opcional: o log no painel existe mesmo sem webhook configurado.
+
+<Note>
+  Para ver a lista de eventos no painel é preciso ter a **verificação em duas etapas (2FA)** ativada na conta. A configuração do webhook não exige 2FA.
+</Note>
+
+## Configurar o webhook
+
+No painel, acesse **Logs** e abra a aba **Webhook**:
+
+1. Informe a **URL** de entrega. Precisa usar **HTTPS**.
+2. Marque **quais eventos** quer receber. O que não for marcado não é enviado, mas continua no log do painel.
+3. Clique em **Salvar webhook**. O secret de assinatura é gerado nesse momento.
+4. Use o botão **Testar** para enviar um evento de exemplo e confirmar que a sua URL está no ar.
+
+A chave **Entrega ativa** liga e desliga o envio sem apagar a configuração.
+
+## Estrutura do evento
+
+Todos os eventos chegam no mesmo envelope. O `type` identifica o evento e o `data` carrega os campos específicos dele:
+
+```json
+{
+  "id": "evt_01JG3Qv8Z9k2m",
+  "type": "channel.created",
+  "created_at": "2026-12-16T19:42:00.000Z",
+  "channel_type": "whatsapp",
+  "source": "api",
+  "data": {
+    "channel_id": "bcf46005-f7aa-4311-9063-0b1b76ada8c1"
+  }
+}
+```
+
+| Campo | Descrição |
+| --- | --- |
+| `id` | Identificador único do evento (prefixo `evt_`). Use como chave de idempotência. |
+| `type` | Nome do evento, conforme o [catálogo](#catálogo-de-eventos). |
+| `created_at` | Quando o evento ocorreu, em ISO 8601 (UTC). |
+| `channel_type` | `whatsapp` ou `instagram`, ou `null` em eventos de conta (webhook global). |
+| `source` | Origem da ação: `api`, `panel`, `meta` (evento vindo da Meta) ou `system` (automático, como os avisos de entrega). |
+| `data` | Campos específicos do tipo. Sempre traz `channel_id` nos eventos de canal. |
+
+<Warning>
+  O `data` **nunca** carrega segredos. `token.rotated` não traz o token novo, e os eventos de webhook não trazem o secret. Para obter um valor novo, use o painel ou a API de administração.
+</Warning>
+
+## Cabeçalhos da entrega
+
+| Cabeçalho | Conteúdo |
+| --- | --- |
+| `x-datafy-event` | O `type` do evento. |
+| `x-datafy-delivery-id` | Identificador da entrega (igual ao `id` do envelope). |
+| `x-datafy-timestamp` | Unix timestamp, em segundos, de quando a entrega foi assinada. |
+| `x-datafy-signature-256` | Assinatura HMAC-SHA256, no formato `sha256=<hex>`. |
+
+## Assinatura
+
+A assinatura usa o mesmo esquema dos webhooks de canal: **HMAC-SHA256 de `{timestamp}.{corpo}`**, com o secret do webhook de eventos como chave, enviado em `x-datafy-signature-256` no formato `sha256=<hex>`.
+
+O secret fica no painel, na aba **Webhook** da página de Logs, e pode ser rotacionado ali. Os exemplos de verificação em Node.js e PHP estão em [Validar assinatura](/api-reference/whatsapp/webhooks/validar-assinatura) — o algoritmo é idêntico, só muda o secret.
+
+<Warning>
+  Use o corpo cru da requisição, antes de qualquer `JSON.parse`. Reserializar o JSON muda os bytes e a assinatura não confere.
+</Warning>
+
+## Catálogo de eventos
+
+Os eventos valem para WhatsApp e Instagram; o `channel_type` distingue. A coluna `data` lista os campos além do `channel_id`.
+
+### Ciclo de vida do canal
+
+| `type` | Quando | `data` |
+| --- | --- | --- |
+| `channel.created` | Canal criado | `name` |
+| `channel.updated` | Nome ou descrição do canal alterado | campos alterados |
+| `channel.deleted` | Canal deletado | — |
+| `channel.connected` | Canal conectado (inclui reconexão pela Meta) | `reason` |
+| `channel.disconnected` | Canal desconectado ou caído | `reason` |
+| `channel.paused` | Canal pausado (WhatsApp) | — |
+| `channel.resumed` | Canal retomado (WhatsApp) | — |
+| `channel.subscribed` | Assinatura do canal ativada | — |
+| `channel.canceled` | Assinatura do canal cancelada | — |
+
+### Webhooks e credenciais
+
+| `type` | Quando | `data` |
+| --- | --- | --- |
+| `webhook.created` | Webhook de canal criado | `webhook_id`, `url`, `events` |
+| `webhook.updated` | Webhook de canal editado | `webhook_id`, `url`, `events`, `enabled` |
+| `webhook.deleted` | Webhook de canal removido | `webhook_id` |
+| `webhook.secret_rotated` | Secret de assinatura rotacionado | — |
+| `webhook.failing` | Webhook de canal fora do ar (aviso antes de desligar) | `url`, `minutes`, `status` |
+| `channel.webhook_disabled` | Webhook de canal desligado automaticamente | `url`, `reason`, `status`, `failures` |
+| `token.rotated` | Token do canal regenerado | — |
+
+### Conta
+
+| `type` | Quando | `data` |
+| --- | --- | --- |
+| `account.webhook_updated` | Webhook global de conta criado ou editado | `channel_type`, `url`, `events` |
+| `account.webhook_deleted` | Webhook global de conta removido | `channel_type` |
+
+### Mídia
+
+Eventos de mídia são da conta (não de um canal), então chegam com `channel_type` em `null`.
+
+| `type` | Quando | `data` |
+| --- | --- | --- |
+| `media.uploaded` | Mídia enviada ao armazenamento | `media_id`, `url`, `mime`, `size` |
+
+<Info>
+  Os eventos `webhook.failing` e `channel.webhook_disabled` são emitidos pelo desligamento automático do webhook de canal. Veja as regras em [Receber eventos do WhatsApp](/api-reference/whatsapp/webhooks/receber-eventos#desligamento-automático) e [do Instagram](/api-reference/instagram/webhooks/receber-eventos#desligamento-automático).
+</Info>
+
+## Entrega
+
+| Item | Valor |
+| --- | --- |
+| Método | `POST` |
+| Content-Type | `application/json` |
+| Timeout | 20 segundos |
+| Sucesso | qualquer status `2xx` |
+
+Responda **`200` o mais rápido possível** e processe o evento em segundo plano. A entrega acontece de forma assíncrona, sem atrapalhar a ação que gerou o evento.
+
+Se a entrega falhar (status fora da faixa `2xx` ou timeout), a Datafy tenta de novo em **2, 10 e 30 segundos**. Persistindo a falha, a entrega é descartada, mas o evento continua no log do painel por 7 dias. Cada tentativa é assinada na hora, com um `x-datafy-timestamp` novo.
+
+<Tip>
+  Use o `x-datafy-delivery-id` como chave de idempotência: se a mesma entrega chegar duas vezes, descarte a repetida.
+</Tip>
+
+<Note>
+  Ao contrário do webhook de canal, o webhook de eventos **não é desligado automaticamente** quando fica fora do ar. Ele é o canal que avisa sobre falhas, então permanece ativo; os eventos não entregues continuam disponíveis no painel.
+</Note>

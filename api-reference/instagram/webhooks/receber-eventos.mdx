@@ -43,3 +43,23 @@ O `x-datafy-delivery-id` é o mesmo nas retentativas de um mesmo evento. Use-o p
 <Note>
   A assinatura é recalculada a cada tentativa, então o `x-datafy-timestamp` muda entre elas. Valide a assinatura com o timestamp que veio naquela requisição.
 </Note>
+
+## Desligamento automático
+
+Falhas isoladas são normais, e as retentativas acima cuidam delas. O que a Datafy monitora é a **pane contínua**: a URL falhando sem nenhuma entrega aceita no meio. Qualquer entrega com `2xx` zera a contagem e reinicia o ciclo.
+
+Enquanto a pane continua, a Datafy decide pelo **tempo fora do ar**, não pela quantidade de falhas (que dependeria do seu volume):
+
+| Tempo fora do ar | O que acontece |
+| --- | --- |
+| 5 minutos | aviso `webhook.failing` |
+| 10 minutos | segundo aviso `webhook.failing` |
+| 15 minutos | a URL é **desligada** (`enabled: false`) e registra `channel.webhook_disabled` |
+
+Os avisos e o desligamento ficam no painel, em **Logs**, e são entregues no [webhook de eventos](/guias/eventos/webhook-de-eventos) quando configurado. Como esse webhook é uma URL separada da que está falhando, ele continua recebendo o aviso.
+
+<Note>
+  O desligamento é **por URL**. Se a mesma URL estiver cadastrada em mais de um canal, todas as entregas para ela param juntas, porque o destino é o mesmo.
+</Note>
+
+A religação é **manual**: depois de corrigir o endpoint, reative o webhook no painel ou pela API, em [Editar webhook](/api-reference/instagram/administracao/editar-webhook), com `enabled: true`. Há ainda uma proteção contra volume: uma quantidade muito alta de falhas para um destino morto desliga a URL na hora, sem esperar os 15 minutos.
