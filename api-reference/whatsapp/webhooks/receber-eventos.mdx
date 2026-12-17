@@ -86,9 +86,12 @@ Enquanto a pane continua, a Datafy decide pelo **tempo fora do ar**, não pela q
 
 | Tempo fora do ar | O que acontece |
 | --- | --- |
+| 1ª falha | aviso imediato `webhook.failing` |
 | 5 minutos | aviso `webhook.failing` |
 | 10 minutos | segundo aviso `webhook.failing` |
 | 15 minutos | a URL é **desligada** (`enabled: false`) e registra `channel.webhook_disabled` |
+
+O aviso da **primeira falha** sai na hora, assim que a pane começa, para você ficar ciente mesmo que o tráfego seja esparso e nenhuma falha caia nas janelas de 5 e 10 minutos.
 
 Os avisos e o desligamento ficam no painel, em **Logs**, e são entregues no [webhook de eventos](/guias/eventos/webhook-de-eventos) quando configurado. Como esse webhook é uma URL separada da que está falhando, ele continua recebendo o aviso.
 

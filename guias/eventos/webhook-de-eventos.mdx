@@ -113,7 +113,7 @@ Os eventos valem para WhatsApp e Instagram; o `channel_type` distingue. A coluna
 | `webhook.updated` | Webhook de canal editado | `webhook_id`, `url`, `events`, `enabled` |
 | `webhook.deleted` | Webhook de canal removido | `webhook_id` |
 | `webhook.secret_rotated` | Secret de assinatura rotacionado | — |
-| `webhook.failing` | Webhook de canal fora do ar (aviso antes de desligar) | `url`, `minutes`, `status` |
+| `webhook.failing` | Webhook de canal fora do ar (aviso antes de desligar) | `url`, `minutes` (`0` = primeira falha), `status` |
 | `channel.webhook_disabled` | Webhook de canal desligado automaticamente | `url`, `reason`, `status`, `failures` |
 | `token.rotated` | Token do canal regenerado | — |
 
